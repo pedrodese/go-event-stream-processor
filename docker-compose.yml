@@ -1,0 +1,90 @@
+services:
+  # Aplicação Go
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: go-event-processor
+    ports:
+      - "8080:8080"
+    environment:
+      - SERVER_PORT=8080
+      - WORKER_COUNT=10
+      - QUEUE_SIZE=1000
+      - MONGODB_URI=mongodb://mongodb:27017
+      - MONGODB_DATABASE=event_processor
+      - REDIS_ADDR=redis:6379
+      - REDIS_PASSWORD=
+      - REDIS_DB=0
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - event-processor-network
+    restart: unless-stopped
+
+  # MongoDB
+  mongodb:
+    image: mongo:7.0
+    container_name: mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=event_processor
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    networks:
+      - event-processor-network
+    restart: unless-stopped
+
+  # Redis
+  redis:
+    image: redis:7.2-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - event-processor-network
+    restart: unless-stopped
+
+  # Mongo Express (GUI para MongoDB)
+  mongo-express:
+    image: mongo-express:latest
+    container_name: mongo-express
+    ports:
+      - "8081:8081"
+    environment:
+      - ME_CONFIG_MONGODB_URL=mongodb://mongodb:27017
+      - ME_CONFIG_BASICAUTH_USERNAME=admin
+      - ME_CONFIG_BASICAUTH_PASSWORD=admin123
+    depends_on:
+      - mongodb
+    networks:
+      - event-processor-network
+    restart: unless-stopped
+
+  # RedisInsight (GUI para Redis)
+  redisinsight:
+    image: redislabs/redisinsight:latest
+    container_name: redisinsight
+    ports:
+      - "8082:8001"
+    volumes:
+      - redisinsight_data:/db
+    networks:
+      - event-processor-network
+    restart: unless-stopped
+
+networks:
+  event-processor-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  mongodb_config:
+  redis_data:
+  redisinsight_data:
